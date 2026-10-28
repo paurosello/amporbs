@@ -1,0 +1,26 @@
+# Warm gVisor workers the orb actors run on. An actor occupies a whole
+# worker, so replicas is the number of orbs that can run at once; paused
+# orbs are snapshots in RustFS and take no worker. cluster/up.sh and
+# deploy.sh fill in the worker image's version, which must be the release's.
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: amp-orbs
+  namespace: amp-orbs
+  labels:
+    workload: amp-orb
+spec:
+  replicas: 2
+  sandboxClasses:
+  - name: gvisor
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:__SUBSTRATE_VERSION__
+  template:
+    # The limits are the per-actor ceiling (the template asks for 2 CPU /
+    # 4Gi); the requests are kept low so two workers fit on the kind node.
+    resources:
+      limits:
+        cpu: "2"
+        memory: 4Gi
+      requests:
+        cpu: 250m
+        memory: 1Gi

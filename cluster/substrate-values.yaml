@@ -1,0 +1,24 @@
+# Values for the substrate chart (oci://ghcr.io/kagent-dev/substrate/helm/substrate).
+postgres:
+  # The database from substrate's hack/install-postgres.sh authenticates
+  # with projected client certificates.
+  clientCertificates:
+    enabled: true
+atelet:
+  # atelet pulls actor images itself, over plain HTTP only for localhost
+  # refs: the orb template names localhost:5001/..., rewritten to the
+  # local registry container on the kind network.
+  extraArgs:
+  - --localhost-registry-replacement=kind-registry:5000
+ateApi:
+  # Build a new template's golden snapshot without waiting for the resync.
+  extraArgs:
+  - --template-resync-interval=250ms
+otel:
+  # No collector in this cluster.
+  traces:
+    enabled: false
+  metrics:
+    enabled: false
+  logs:
+    enabled: false

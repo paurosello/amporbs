@@ -1,0 +1,31 @@
+# Values for the substrate chart (oci://ghcr.io/kagent-dev/substrate/helm/substrate)
+# on GKE.
+postgres:
+  # The database from substrate's hack/install-postgres.sh authenticates
+  # with projected client certificates.
+  clientCertificates:
+    enabled: true
+rustfs:
+  # Snapshots stay in the cluster, in the chart's RustFS (S3 API on a
+  # persistent disk), as on kind. A paused orb is a memory snapshot of a
+  # few GB, so the volume is sized for a few dozen of them. For snapshots
+  # in a GCS bucket instead, see "Run it on GKE" in the README.
+  storageSize: 100Gi
+atelet:
+  # atelet pulls actor images itself. On GKE it reuses the node's kubelet
+  # credential provider, so images in Artifact Registry are pulled with
+  # the node's service account: no pull secret in the template.
+  imageCredentialProviderConfig: /etc/srv/kubernetes/cri_auth_config.yaml
+  imageCredentialProviderBinDir: /home/kubernetes/bin
+ateApi:
+  # Build a new template's golden snapshot without waiting for the resync.
+  extraArgs:
+  - --template-resync-interval=250ms
+otel:
+  # No collector in this cluster.
+  traces:
+    enabled: false
+  metrics:
+    enabled: false
+  logs:
+    enabled: false

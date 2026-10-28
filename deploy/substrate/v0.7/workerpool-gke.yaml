@@ -1,0 +1,29 @@
+# Warm gVisor workers the orb actors run on, sized for a GKE node pool
+# (cluster/gke/up.sh applies this one; cluster/up.sh applies workerpool.yaml,
+# the kind variant with token requests). An actor occupies a whole worker,
+# so replicas is the number of orbs that can run at once; paused orbs are
+# snapshots in RustFS on a persistent disk and take no worker. The worker image's
+# version must be the release's: the scripts fill it in.
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: amp-orbs
+  namespace: amp-orbs
+  labels:
+    workload: amp-orb
+spec:
+  replicas: 2
+  sandboxClasses:
+  - name: gvisor
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:__SUBSTRATE_VERSION__
+  template:
+    # Requests equal to the per-actor ceiling the orb template asks for
+    # (2 CPU / 4Gi), so a worker has what its actor is promised. One worker
+    # per c3-standard-4 node (4 vCPU / 16Gi) next to atelet and the system pods.
+    resources:
+      limits:
+        cpu: "2"
+        memory: 4Gi
+      requests:
+        cpu: "2"
+        memory: 4Gi

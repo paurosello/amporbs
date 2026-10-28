@@ -1,0 +1,119 @@
+# Rendered by deploy.sh from deploy/amp-orb-provider.yaml.tmpl.
+#
+# `amp orb provider` for a Custom Orb Provider of an Amp workspace: it
+# pulls spawn/pause/delete jobs from ampcode.com (outbound only) and runs
+# dispatch.sh, which maps each orb to an Agent Substrate actor. deploy.sh
+# creates the Secret amp-orb-provider with the workspace's Custom Orb
+# Provider token.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: amp-orb-provider
+  namespace: amp-orbs
+---
+# kubectl-ate verifies ate-api's serving certificate against the
+# ClusterTrustBundles substrate's pod certificate controller publishes.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: amp-orb-provider
+rules:
+- apiGroups: [certificates.k8s.io]
+  resources: [clustertrustbundles]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: amp-orb-provider
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: amp-orb-provider
+subjects:
+- kind: ServiceAccount
+  name: amp-orb-provider
+  namespace: amp-orbs
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: amp-orb-provider
+  namespace: amp-orbs
+data:
+  orb-template.yaml: |
+__ORB_TEMPLATE__
+  egress-policy.yaml: |
+__EGRESS_POLICY__
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: amp-orb-provider
+  namespace: amp-orbs
+spec:
+  # One provider per token: Amp hands each job to one provider.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: amp-orb-provider
+  template:
+    metadata:
+      labels:
+        app: amp-orb-provider
+    spec:
+      serviceAccountName: amp-orb-provider
+      initContainers:
+      - name: setup
+        image: __PROVIDER_IMAGE__
+        command: [/opt/amporbs/setup.sh]
+        env:
+        - name: ORB_ATESPACE
+          value: amp-orbs
+        - name: ORB_TEMPLATE
+          value: __TEMPLATE__
+        - name: ATE_ENDPOINT
+          value: dns:///api.ate-system.svc:443
+        - name: ATE_TOKEN_FILE
+          value: /var/run/secrets/ate/token
+        volumeMounts: &mounts
+        - name: config
+          mountPath: /etc/amporbs
+        - name: ate-token
+          mountPath: /var/run/secrets/ate
+      containers:
+      - name: provider
+        image: __PROVIDER_IMAGE__
+        env:
+        - name: ORB_ATESPACE
+          value: amp-orbs
+        - name: ORB_TEMPLATE
+          value: __TEMPLATE__
+        - name: ATE_ENDPOINT
+          value: dns:///api.ate-system.svc:443
+        - name: ATE_TOKEN_FILE
+          value: /var/run/secrets/ate/token
+        - name: AMP_ORB_PROVIDER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: amp-orb-provider
+              key: AMP_ORB_PROVIDER_TOKEN
+        volumeMounts: *mounts
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+      volumes:
+      - name: config
+        configMap:
+          name: amp-orb-provider
+      # ate-api accepts ServiceAccount tokens for this audience.
+      - name: ate-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: api.ate-system.svc
+              expirationSeconds: 3600
+              path: token

@@ -1,0 +1,22 @@
+# A locked-down egress policy for an orb actor: Amp, GitHub and npm, nothing
+# else. Hostnames are matched on the TLS SNI and must also pass the actor's
+# DNS relay, which answers NXDOMAIN for any name no rule covers. Everything
+# stays tlsPassthrough: the orb holds WSS to ampcode.com, and Substrate refuses
+# WebSocket on traffic it intercepts. No plain HTTP.
+#
+# Add your own Git host, package registries and whatever the repository's
+# setup downloads. `kubectl ate update egress-policy` applies a change to a
+# running orb within seconds; DEPLOY with EGRESS_POLICY=this file to make it
+# the policy every new orb gets.
+rules:
+- tlsPassthrough:
+    hostnames:
+    - ampcode.com
+    - "*.ampcode.com"
+    - "*.onamp.dev"          # Amp also connects here (hostnames end in -p<port>)
+    - github.com
+    - "*.github.com"
+    - "*.githubusercontent.com"
+    - registry.npmjs.org
+    ports:
+      numbers: [443]

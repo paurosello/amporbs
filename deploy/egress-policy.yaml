@@ -1,0 +1,14 @@
+# Egress for an orb actor. Substrate blocks WebSocket on intercepted
+# traffic, and orbs hold WSS connections to ampcode.com and
+# tunnel.ampcode.com, so TLS passes through undecrypted (no MITM CA to
+# trust either). Narrow the hostnames to lock an orb down; it also needs
+# your Git host and whatever the repository's setup downloads.
+rules:
+- tlsPassthrough:
+    hostnames: ["*"]
+    ports:
+      all: {}
+- http:
+    hostnames: ["*"]
+    ports:
+      numbers: [80]

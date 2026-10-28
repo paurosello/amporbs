@@ -1,0 +1,8 @@
+# Build outputs and secrets never go in git.
+.cache/
+.images
+.env
+.env.*
+# The blog post and its sources (draft, captures, figures) are not part of the repo.
+blog/
+.DS_Store

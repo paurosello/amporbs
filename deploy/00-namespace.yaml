@@ -1,0 +1,9 @@
+# Amp self-hosted orbs: the orb workers and the `amp orb provider`.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: amp-orbs
+  labels:
+    # Substrate denies ingress to ate-system except from namespaces
+    # with this label; the provider calls ate-api.
+    ate.dev/api-access: "true"

@@ -1,0 +1,82 @@
+# Builds the orb and provider images for linux/amd64 and linux/arm64 and
+# publishes them to GHCR as ghcr.io/<owner>/<repo>/{orb,provider}. The
+# provider embeds kubectl-ate, which must match the cluster's Substrate, so
+# it is tagged <tag>-substrate-<version> for the SUBSTRATE_VERSION in
+# versions.env (build.sh picks the one the cluster runs). The Go and Ubuntu
+# base images come from versions.env too.
+# Pull requests build without pushing. The weekly run picks up new Amp CLI
+# releases (the CLI version is resolved at build time and baked in).
+name: images
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: orb
+          - image: provider
+            substrate: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read versions.env
+        id: v
+        run: grep -E '^[A-Z_]+=' versions.env >> "$GITHUB_OUTPUT"
+
+      - name: Resolve the Amp CLI version
+        id: amp
+        run: echo "version=$(curl -fsSL https://static.ampcode.com/cli/cli-version.txt)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/${{ matrix.image }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-
+          flavor: |
+            suffix=${{ matrix.substrate && format('-substrate-{0}', steps.v.outputs.SUBSTRATE_VERSION) || '' }},onlatest=true
+          labels: |
+            io.ampcode.cli.version=${{ steps.amp.outputs.version }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.image }}-image
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            AMP_VERSION=${{ steps.amp.outputs.version }}
+            GO_VERSION=${{ steps.v.outputs.GO_VERSION }}
+            UBUNTU_VERSION=${{ steps.v.outputs.UBUNTU_VERSION }}
+            ${{ matrix.substrate && format('SUBSTRATE_VERSION={0}', steps.v.outputs.SUBSTRATE_VERSION) || '' }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

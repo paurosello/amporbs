@@ -1,0 +1,9 @@
+# Substrate authorizes every ate-api call. The provider gets editor on
+# the amp-orbs atespace only: templates, actors, egress policies, tags,
+# suspend and resume. cluster/up.sh applies it as a global owner.
+metadata:
+  name: default
+bindings:
+- role: editor
+  members:
+  - user:system:serviceaccount:amp-orbs:amp-orb-provider
