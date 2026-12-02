@@ -18,7 +18,10 @@ set -euo pipefail
 
 ATESPACE="${ORB_ATESPACE:-amp-orbs}"
 TEMPLATE="${ORB_TEMPLATE:?ORB_TEMPLATE is not set}"
-ROUTER="${ORB_ROUTER:-http://atenet-router.ate-system}"
+ROUTER="${ORB_ROUTER:-https://atenet-router.ate-system.svc}"
+# The router takes only mTLS: the pod's certificate (its ServiceAccount's
+# SPIFFE ID, which the router must allow) and the CA of the router's own.
+ROUTER_CLIENT="${ORB_ROUTER_CLIENT:-/var/run/secrets/router-client}"
 EGRESS_POLICY="${ORB_EGRESS_POLICY:-/etc/amporbs/egress-policy.yaml}"
 
 log() { echo "[dispatch ${ORB_OPERATION:-?} ${ORB_ID:-?}] $*" >&2; }
@@ -94,8 +97,13 @@ spawn() {
   # token's bootstrap already runs.
   local body code
   body="$(jq -nc --arg t "$ORB_TOKEN" --arg u "${AMP_URL:-}" '{token: $t, ampUrl: $u}')"
+  # With every worker busy the router holds the request for 60s and then
+  # answers 503 "no worker has room for the actor": wait longer than that.
   for attempt in $(seq 1 10); do
-    code="$(curl -s -o /tmp/bootstrap.out -w '%{http_code}' -m 60 \
+    rm -f /tmp/bootstrap.out
+    code="$(curl -s -o /tmp/bootstrap.out -w '%{http_code}' -m 75 \
+      --cacert "$ROUTER_CLIENT/router-ca.pem" \
+      --cert "$ROUTER_CLIENT/credential-bundle.pem" --key "$ROUTER_CLIENT/credential-bundle.pem" \
       -H "ate-target-actor: ${ATESPACE}/${ACTOR}" -H 'content-type: application/json' \
       -X POST --data "$body" "${ROUTER}/bootstrap" || true)"
     if [ "$code" = 200 ] || [ "$code" = 202 ]; then
@@ -159,7 +167,11 @@ delete() {
 ACTOR="$(dns_label "" "$ORB_ID")"
 SNAPSHOT_TAG=""
 if [ -n "${ORB_SNAPSHOT_ID:-}" ]; then
-  SNAPSHOT_TAG="$(dns_label snap- "$ORB_SNAPSHOT_ID")"
+  # Amp's snapshot IDs already start with snap-.
+  case "$ORB_SNAPSHOT_ID" in
+    snap-*) SNAPSHOT_TAG="$(dns_label "" "$ORB_SNAPSHOT_ID")" ;;
+    *) SNAPSHOT_TAG="$(dns_label snap- "$ORB_SNAPSHOT_ID")" ;;
+  esac
 fi
 
 case "${ORB_OPERATION:-}" in

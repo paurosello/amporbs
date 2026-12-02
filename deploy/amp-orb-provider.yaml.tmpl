@@ -83,6 +83,8 @@ spec:
           mountPath: /etc/amporbs
         - name: ate-token
           mountPath: /var/run/secrets/ate
+        - name: router-client
+          mountPath: /var/run/secrets/router-client
       containers:
       - name: provider
         image: __PROVIDER_IMAGE__
@@ -117,3 +119,19 @@ spec:
               audience: api.ate-system.svc
               expirationSeconds: 3600
               path: token
+      # atenet-router takes only mTLS: a certificate for this ServiceAccount's
+      # SPIFFE ID (allowed in the chart's atenetRouter.ingressAllowedSPIFFEIDs)
+      # and the CA of the router's serving certificate.
+      - name: router-client
+        projected:
+          sources:
+          - podCertificate:
+              signerName: podidentity.podcert.ate.dev/identity
+              keyType: ECDSAP256
+              credentialBundlePath: credential-bundle.pem
+          - clusterTrustBundle:
+              signerName: servicedns.podcert.ate.dev/identity
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: router-ca.pem

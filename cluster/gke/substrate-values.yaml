@@ -17,6 +17,11 @@ atelet:
   # the node's service account: no pull secret in the template.
   imageCredentialProviderConfig: /etc/srv/kubernetes/cri_auth_config.yaml
   imageCredentialProviderBinDir: /home/kubernetes/bin
+atenetRouter:
+  # The router accepts only mTLS clients on this list: the provider, which
+  # POSTs the bootstrap token to orbd through it.
+  ingressAllowedSPIFFEIDs:
+  - spiffe://cluster.local/ns/amp-orbs/sa/amp-orb-provider
 ateApi:
   # Build a new template's golden snapshot without waiting for the resync.
   extraArgs:

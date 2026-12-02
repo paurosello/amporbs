@@ -211,7 +211,7 @@ footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--ru
         <thead><tr><th>Path</th><th>Role</th></tr></thead>
         <tbody>
           <tr><td class="mono">orb-image/</td><td>arm64 orb image (Amp's is amd64 only) meeting Amp's custom-image requirements, plus <b>orbd</b>: takes the token on <code>POST /bootstrap</code>, supervises <code>amp orb bootstrap</code>, serves <code>/readyz</code>, <code>/status</code> and a fixed read-only <code>/diag</code>.</td></tr>
-          <tr><td class="mono">provider-image/</td><td><code>amp orb provider</code> with <b>dispatch.sh</b> (spawn, pause, delete) and <b>setup.sh</b> (init container: atespace, actor template, wait for its golden snapshot), and <code>kubectl-ate</code> built from kagent-dev/substrate v0.7.0-alpha1.</td></tr>
+          <tr><td class="mono">provider-image/</td><td><code>amp orb provider</code> with <b>dispatch.sh</b> (spawn, pause, delete) and <b>setup.sh</b> (init container: atespace, actor template, wait for its golden snapshot), and <code>kubectl-ate</code> built from kagent-dev/substrate v1.1.0-alpha1.</td></tr>
           <tr><td class="mono">deploy/</td><td>The <code>amp-orbs</code> namespace and WorkerPool, the actor template (image by digest, capabilities, 2 CPU / 4Gi, memory snapshots), the atespace access policy, the egress policy, and the provider manifest template.</td></tr>
           <tr><td class="mono">cluster/</td><td>A kind cluster with a local registry, and Substrate installed from its published Helm charts: CRDs, pod certificate controller, CA and JWT pools and PostgreSQL (with Substrate's own setup tools from a pinned checkout), then the chart.</td></tr>
           <tr><td class="mono">build.sh · deploy.sh</td><td><b>build.sh</b> puts both images into the local registry, built from source or pulled from GHCR. <b>deploy.sh</b> renders the provider manifest with their digests and a template name derived from them (templates are immutable), creates the token Secret and applies it.</td></tr>
@@ -283,7 +283,7 @@ footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--ru
 kubectl ate --context kind-amporbs \
   get actors -a amp-orbs
 kubectl ate --context kind-amporbs \
-  logs actors &lt;amp-…&gt; -a amp-orbs -f</code></pre>
+  logs actor &lt;amp-…&gt; -a amp-orbs -f</code></pre>
       </div>
     </div>
   </section>
@@ -297,5 +297,5 @@ kubectl ate --context kind-amporbs \
     </div>
   </section>
 
-  <footer>github.com/paurosello/amporbs · Amp CLI 0.0.1793088058 · Agent Substrate v0.7.0-alpha1 · kind</footer>
+  <footer>github.com/paurosello/amporbs · Amp CLI 0.0.1796198443 · Agent Substrate v1.1.0-alpha1 · kind</footer>
 </main>

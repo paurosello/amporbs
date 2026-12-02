@@ -17,13 +17,13 @@ spec:
   - name: gvisor
   workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:__SUBSTRATE_VERSION__
   template:
-    # Requests equal to the per-actor ceiling the orb template asks for
-    # (2 CPU / 4Gi), so a worker has what its actor is promised. One worker
+    # Requests equal to the limits: what the orb template asks for
+    # (2 CPU / 4Gi) plus the memory a worker keeps for itself. One worker
     # per c3-standard-4 node (4 vCPU / 16Gi) next to atelet and the system pods.
     resources:
       limits:
         cpu: "2"
-        memory: 4Gi
+        memory: 4608Mi
       requests:
         cpu: "2"
-        memory: 4Gi
+        memory: 4608Mi

@@ -3,8 +3,7 @@
 Runs [Amp's self-hosted orbs](https://ampcode.com/news/self-hosted-orbs) as
 [Agent Substrate](https://github.com/kagent-dev/substrate) actors, on a
 local kind cluster or on GKE. Tested with
-kagent-dev/substrate **v0.7.0-alpha1** (synced with upstream main on
-2026-10-23). Every pinned version is in [`versions.env`](versions.env);
+kagent-dev/substrate **v1.1.0-alpha1**. Every pinned version is in [`versions.env`](versions.env);
 [Bumping versions](#bumping-versions) says how to move them.
 
 ```mermaid
@@ -54,7 +53,7 @@ flowchart LR
 - `versions.env`: the Substrate release, and the Go and Ubuntu base
   images. The Amp CLI is not pinned: every build takes the latest.
 - `deploy/`: the `amp-orbs` namespace, the egress policy, the provider
-  manifest template, and per Substrate series (`substrate/v0.7`) the
+  manifest template, and per Substrate series (`substrate/v1.1`) the
   WorkerPool (a kind and a GKE variant), the actor template and the
   access policy.
 - `cluster/`: a kind cluster with a local registry and Substrate installed
@@ -116,7 +115,7 @@ Watch it:
 ```sh
 kubectl --context kind-amp-orbs -n amp-orbs logs deploy/amp-orb-provider -f
 kubectl ate --context kind-amp-orbs get actors -a amp-orbs
-kubectl ate --context kind-amp-orbs logs actors <amp-…> -a amp-orbs -f
+kubectl ate --context kind-amp-orbs logs actor <amp-…> -a amp-orbs -f
 ```
 
 `kubectl ate` is the plugin from kagent-dev/substrate; `cluster/up.sh`
@@ -148,8 +147,8 @@ package both crash under qemu.)
    account pull from it, then installs Substrate like `cluster/up.sh` with
    `cluster/gke/substrate-values.yaml`: snapshots in the chart's in-cluster
    RustFS on a 100Gi disk, images pulled with the node's identity, and the
-   `amp-orbs` WorkerPool from `deploy/substrate/v0.7/workerpool-gke.yaml`
-   (2 CPU / 4Gi per worker). It ends by printing the next two commands for
+   `amp-orbs` WorkerPool from `deploy/substrate/v1.1/workerpool-gke.yaml`
+   (2 CPU / 4608Mi per worker, for a 4Gi orb). It ends by printing the next two commands for
    its cluster.
 3. `IMAGE_REGISTRY=europe-west1-docker.pkg.dev/<project>/amp-orbs
    KUBE_CONTEXT=<context> ./build.sh` submits each image's directory to
@@ -214,7 +213,7 @@ What differs from kind:
 - **Authorization.** ate-api authorizes every call. `cluster/up.sh`
   creates the `amp-orbs` atespace as the release's bootstrap owner and
   grants the provider's ServiceAccount `editor` on it
-  (`deploy/substrate/v0.7/access-policy.yaml`), nothing global. ate-system
+  (`deploy/substrate/v1.1/access-policy.yaml`), nothing global. ate-system
   also denies ingress except from namespaces labeled
   `ate.dev/api-access=true`, which `deploy/00-namespace.yaml` sets.
 - **Durable pause.** Suspends are asynchronous by default and a
@@ -259,7 +258,7 @@ refuses to run against a cluster on another release.
    | This repo | Compare with, in the substrate checkout |
    |---|---|
    | `deploy/substrate/<series>/workerpool.yaml`, `workerpool-gke.yaml` | `charts/substrate-crds/templates/ate.dev_workerpools.yaml` |
-   | `deploy/substrate/<series>/orb-template.yaml`, `access-policy.yaml`, `deploy/egress-policy.yaml` | `api/ateapi/v1/ateapi.proto`, `docs/api-guide.md` |
+   | `deploy/substrate/<series>/orb-template.yaml`, `access-policy.yaml`, `deploy/egress-policy.yaml` | `api/ateapi/v1/ateapi.proto`, `docs/reference/api-guide.md` |
    | `provider-image/dispatch.sh`, `setup.sh` (kubectl-ate flags, states, errors) | `cmd/kubectl-ate/internal/cmd/` |
    | `cluster/substrate-values.yaml`, `cluster/gke/substrate-values.yaml` | `charts/substrate/values.yaml` |
    | `cluster/lib.sh` (ate-setup steps, PostgreSQL) | `cmd/ate-setup/commands.md`, `hack/install-postgres.sh` |
@@ -283,3 +282,11 @@ For example, v0.6.0-alpha3 to v0.7.0-alpha1 moved the WorkerPool to
 field (snapshots now go under ate-api's cluster-wide location), and
 removed `--any-state` from `kubectl ate delete actor`, which deletes in
 any state.
+
+v0.7.0-alpha1 to v1.1.0-alpha1 made atenet-router mTLS-only with an
+allow-list of client SPIFFE IDs (the provider now mounts a pod certificate,
+and `atenetRouter.ingressAllowedSPIFFEIDs` names it), stopped accepting
+`NET_RAW` and `MKNOD` in a template's added capabilities, and made a
+worker keep some of its memory limit for itself, so the pool's limit is
+above the 4Gi an orb asks for. With every worker busy, the router now
+holds a request for 60 seconds before it answers 503.

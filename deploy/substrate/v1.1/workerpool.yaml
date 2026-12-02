@@ -15,12 +15,13 @@ spec:
   - name: gvisor
   workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:__SUBSTRATE_VERSION__
   template:
-    # The limits are the per-actor ceiling (the template asks for 2 CPU /
+    # The limits are the worker's capacity. A worker keeps some memory for
+    # itself, so it gets more than the 4Gi the template asks for (2 CPU /
     # 4Gi); the requests are kept low so two workers fit on the kind node.
     resources:
       limits:
         cpu: "2"
-        memory: 4Gi
+        memory: 4608Mi
       requests:
         cpu: 250m
         memory: 1Gi
